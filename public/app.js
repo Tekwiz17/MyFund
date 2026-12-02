@@ -1,3 +1,4 @@
+import {preview} from './preview.js';
 import {db,signed,self,authenticate,logout,saveSession} from './api.js';
 import {cash,cents,balances,sample} from './model.js';
 const $=s=>document.querySelector(s),main=$('#main'),dialog=$('#dialog'),repo='https://github.com/Tekwiz17/MyFund';
@@ -20,11 +21,11 @@ const notify=msg=>{clearTimeout(noticeTimer);$('#toast').textContent=msg;noticeT
 const ua=navigator.userAgent;
 document.documentElement.dataset.platform=/iPhone|iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':/Android/.test(ua)?'android':/Mac/.test(ua)?'mac':/Windows/.test(ua)?'windows':'desktop';
 function header(){
- $('#header').innerHTML=`<a class="brand" href="/" aria-label="MyFund home"><img src="/icon-192.png" alt="">MyFund</a><nav><a class="plain headsource" href="${repo}">Open source ↗</a>${signed() ? btn('logout','Sign out','btn mini'):demo?btn('exit','Leave demo','btn mini'):btn('login','Sign in','plain')+btn('signup','Get started ↗','btn solid')}</nav>`;
+ $('#header').innerHTML=`<a class="brand" href="/" aria-label="MyFund home"><img src="/icon-192.png" alt="">MyFund</a><nav><a class="plain headsource" href="${repo}">Open source ↗</a>${signed() ? btn('logout','Sign out','btn mini'):demo?btn('exit','Leave demo','btn mini'):btn('login','Sign in','plain')+btn('demo','Try demo','btn')}</nav>`;
 }
 function landing(){
- header();main.innerHTML=`<section class="hero"><div><span class="kicker">A pocket ledger for teens</span><h1>Small change.<br><em>Big plans.</em></h1><p class="lead">Track what comes in, what goes out, and how close you are to the things you want.</p><div class="actions">${btn('signup','Start my ledger ↗','btn solid')}${btn('demo','Try the demo →','plain')}</div></div><div class="art" aria-label="Sample savings goal. Concert tickets, 90 dollars saved of 120."><div class="ticket"><div class="ticketbody"><span class="label">★ &nbsp; Savings goal</span><h2>Concert<br>tickets.</h2><strong>$90 <small>/ $120</small></strong><div class="track"><i style="width:75%"></i></div><span class="label">$30 to go</span></div><div class="stub"><span>ADMIT ONE</span></div></div><div class="sticker" aria-hidden="true">75<span class="sr"> percent</span><small style="position:absolute;right:8%;bottom:19%;font:11px monospace">%</small></div><span class="serial">MyFund / sample goal</span></div></section><section class="section"><h2>Inside your ledger</h2><div class="grid"><article class="card feature"><b aria-hidden="true">±</b><h3>Log a little.</h3><p>Split a payday between savings and your wallet in one entry.</p></article><article class="card feature"><b aria-hidden="true">◴</b><h3>Pick a goal.</h3><p>Give a purchase a target and watch the gap shrink as you save.</p></article><article class="card feature"><b aria-hidden="true">◎</b><h3>Let family peek.</h3><p>Invite a parent to follow along. Your register stays yours to edit.</p></article></div></section>`;
- if('IntersectionObserver'in window){const io=new IntersectionObserver(items=>items.forEach(x=>{if(x.isIntersecting){x.target.classList.add('reveal');io.unobserve(x.target)}}));document.querySelectorAll('.feature').forEach(el=>io.observe(el))}
+ header();main.innerHTML=`<div class="intro"><div><h1>Your pocket ledger<span>.</span></h1><p>For teens keeping track of a first paycheck, a cash stash, or something worth saving for.</p></div><div class="introaction">${btn('signup','Create a ledger ↗','btn solid')}</div></div><div id="preview">${preview()}</div><section class="index"><h2>How it works</h2><dl><div><dt>Keep a register</dt><dd>Name your accounts and set their opening balances. Record a purchase, a payday, or a transfer. One entry can touch several accounts.</dd></div><div><dt>Save for something</dt><dd>Pick an account and a target. Every entry updates your goal and the chart showing where your money sits.</dd></div><div><dt>Share with family</dt><dd>Start on your own or connect with a code. Parents can switch between linked teens and read each ledger.</dd></div></dl></section>`;
+ if('IntersectionObserver'in window){const io=new IntersectionObserver(items=>items.forEach(x=>{if(x.isIntersecting){x.target.classList.add('reveal');io.unobserve(x.target)}}));document.querySelectorAll('.index dl>div').forEach(el=>io.observe(el))}
 }
 async function records(table,id,order){
  const rows=[];for(let start=0;;start+=500){const batch=await db(`${table}?owner=eq.${id}&order=${order}&limit=500&offset=${start}`);rows.push(...batch);if(batch.length<500)return rows}
@@ -65,7 +66,7 @@ function render(){
  else if(tab==='Overview')body=`<div class="two"><div class="panel balance"><span class="label">Total balance</span><strong>${cash(Object.values(values).reduce((a,b)=>a+b,0))}</strong><span>Across ${data.accounts.length} account${data.accounts.length===1?'':'s'}</span></div>${chart(values)}</div><div class="section"><div class="row spread"><h3>Recent activity</h3>${btn('register','View register →','plain')}</div>${ledger(data.entries.slice(0,4))}</div><h3>Savings goals</h3>${goalCards(values)}`;
  else if(tab==='Register')body=`<div class="row spread wrap"><h3>Transaction register</h3>${canWrite?btn('account','Add account'):''}</div><div class="filters">${btn('all','All accounts','btn mini')} ${data.accounts.map(a=>`<label><input type="checkbox" name="filter" value="${a.id}" ${filters.has(a.id)?'checked':''}>${esc(a.name)}</label>`).join('')}</div>${ledger(data.entries.filter(e=>!filters.size||Object.keys(e.parts).some(id=>filters.has(id))))}<h3 style="margin:28px 0 10px">Opening balances</h3>${data.accounts.filter(a=>!filters.size||filters.has(a.id)).map(a=>`<div class="ledger"><span class="name">${esc(a.name)}</span><b class="amount">${cash(a.opening)}</b></div>`).join('')}`;
  else if(tab==='Goals')body=`<div class="row spread"><h3>Savings goals</h3>${canWrite?btn('goal','Add a goal','btn solid'):''}</div>${goalCards(values)}`;
- main.innerHTML=`<div class="app"><span class="kicker">${demo?'Demo ledger · sample data':parent()?'Family view · read only':'Personal register'}</span><div class="row spread wrap"><h1>${view}</h1>${choose}${canWrite?`<div class="actions">${btn('account','Add account')}${btn('entry','+ Transaction','btn solid')}</div>`:''}</div><nav class="tabs" aria-label="Ledger sections">${['Overview','Register','Goals','Family'].map(t=>btn('tab',t,t===tab?'active':'',`data-tab="${t}" ${t===tab?'aria-current="page"':''}`)).join('')}</nav>${body}</div>`;
+ main.innerHTML=`<div class="app"><span class="kicker">${demo?'Demo ledger · sample data':parent()?'Family view · read only':'Transaction register'}</span><div class="row spread wrap"><h1>${view}</h1>${choose}${canWrite?`<div class="actions">${tab==='Register'?'':btn('account','Add account')}${btn('entry','+ Transaction','btn solid')}</div>`:''}</div><nav class="tabs" aria-label="Ledger sections">${['Overview','Register','Goals','Family'].map(t=>btn('tab',t,t===tab?'active':'',`data-tab="${t}" ${t===tab?'aria-current="page"':''}`)).join('')}</nav>${body}</div>`;
 }
 function modal(title,content){
  $('#sheet').innerHTML=`<div class="row spread"><h2 id="dialogtitle">${title}</h2>${btn('close','×','close','aria-label="Close"')}</div>${content}`;dialog.setAttribute('aria-labelledby','dialogtitle');if(!dialog.open)dialog.showModal();
@@ -91,6 +92,7 @@ document.addEventListener('click',async e=>{
  try{
  switch(action){
  case 'signup':case 'login':authForm(action);break;
+ case 'preview':$('#preview').innerHTML=preview(el.dataset.id);$('#preview [aria-pressed=true]').focus({preventScroll:true});break;
  case 'demo':demo=true;data=sample();people=[];me=null;tab='Overview';filters.clear();render();scrollTo(0,0);break;
  case 'exit':demo=false;landing();scrollTo(0,0);break;
  case 'tab':tab=el.dataset.tab;render();break;
@@ -141,6 +143,7 @@ document.addEventListener('submit',async e=>{
 });
 function loadError(err){header();main.innerHTML=`<div class="section stack"><h2>Couldn’t load your ledger</h2><p>${esc(err.message)}</p>${btn('retry','Try again')}</div>`}
 async function boot(){if(signed()){header();main.innerHTML='<div class="section">Opening your ledger…</div>';try{await refresh()}catch(err){loadError(err)}}else{landing();if(invite)modal('Family invitation',`<p>Sign in or create an account to review and accept the invite.</p><div class="actions">${btn('login','Sign in')}${btn('signup','Create account','btn solid')}</div>`)}}
+if(fragment.has('error')){history.replaceState({},'','/');queueMicrotask(()=>{authForm('login');$('#sheet .error').textContent='This email link is no longer valid. Sign in with your email and original passcode.'})}
 if(sessionStorage.getItem('myfund.invite'))tab='Family';
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});

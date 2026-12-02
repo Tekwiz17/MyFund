@@ -1,0 +1,10 @@
+import {sample,balances,cash} from './model.js';
+const data=sample(),values=balances(data.accounts,data.entries);
+const account=id=>data.accounts.find(a=>a.id===id);
+export function preview(id='all'){
+ const chosen=account(id),entries=data.entries.filter(e=>!chosen||id in e.parts);
+ const tabs=[['all','All accounts'],...data.accounts.map(a=>[a.id,a.name])];
+ return `<section class="notebook" aria-label="Interactive sample ledger"><div class="binding" aria-hidden="true"></div><div class="booktop"><strong>Sample ledger</strong><div class="booktabs" aria-label="Sample account filters">${tabs.map(([key,label])=>`<button aria-pressed="${key===id}" data-do="preview" data-id="${key}">${label}</button>`).join('')}</div></div><div class="bookpages"><div class="bookpage"><div class="booktitle"><h2>${chosen?chosen.name:'Account register'}</h2><div><small>Balance</small><b>${cash(chosen?values[id]:Object.values(values).reduce((a,b)=>a+b,0))}</b></div></div><table class="paperrows"><caption class="sr">Sample transactions</caption><thead><tr><th>Date</th><th>Entry</th><th>Change</th></tr></thead><tbody>${entries.map(e=>`<tr><td>${new Date(e.happened).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</td><td><strong>${e.note}</strong><small>${Object.keys(e.parts).filter(k=>!chosen||k===id).map(k=>account(k).name).join(' + ')}</small></td><td>${money(chosen?e.parts[id]:Object.values(e.parts).reduce((a,b)=>a+b,0))}</td></tr>`).join('')}<tr><td>Start</td><td><strong>Opening balance</strong><small>${chosen?chosen.name:'3 accounts'}</small></td><td>${cash(chosen?chosen.opening:data.accounts.reduce((a,b)=>a+b.opening,0))}</td></tr></tbody></table></div><aside class="booknote"><div class="notehead">Savings plan</div><h3>Concert tickets</h3><div class="tickmeter" role="img" aria-label="75 percent saved">${Array.from({length:20},(_,i)=>`<i class="${i<15?'filled':''}"></i>`).join('')}</div><p><b>$90</b> saved of $120</p><div class="handnote">$30 to go!</div><button class="under" data-do="demo">Open full demo ↗</button></aside></div></section>`;
+}
+function money(n){return (n>0?'+':'')+cash(n)}
+
